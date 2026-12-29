@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="SPENDLY — understand where your money goes.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./assets/css/style.css">
+  <title>SPENDLY — Expense Tracker</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div><div class="eyebrow">PERSONAL SPENDING</div><h1>SPENDLY</h1></div>
+      <button id="themeToggle" class="icon-btn" aria-label="Toggle theme">◐</button>
+    </header>
+
+    <section id="loginView" class="panel login-panel">
+      <p class="eyebrow">PRIVATE ACCESS</p><h2>Welcome back.</h2>
+      <p class="muted">Masukkan PIN untuk membuka catatan pengeluaran.</p>
+      <form id="loginForm">
+        <input id="pinInput" inputmode="numeric" pattern="[0-9]*" maxlength="12" type="password" placeholder="Masukkan PIN" autocomplete="current-password" required>
+        <button class="primary" type="submit">Buka SPENDLY</button>
+      </form>
+      <p id="loginMessage" class="message" role="status"></p>
+    </section>
+
+    <section id="appView" hidden>
+      <section class="hero panel">
+        <div class="eyebrow">TOTAL PENGELUARAN BULAN INI</div>
+        <div id="monthTotal" class="big-number">Rp0</div>
+        <div id="monthMeta" class="muted">0 transaksi</div>
+      </section>
+
+      <nav class="tabs" aria-label="Menu utama">
+        <button class="tab active" data-tab="home">Ringkasan</button>
+        <button class="tab" data-tab="add">Catat</button>
+        <button class="tab" data-tab="history">Riwayat</button>
+      </nav>
+
+      <section id="homePanel" class="panel">
+        <div class="section-head"><h2>Pengeluaran per kategori</h2><span id="monthLabel" class="muted"></span></div>
+        <div id="categoryBreakdown" class="breakdown"><p class="muted">Belum ada data.</p></div>
+      </section>
+
+      <section id="addPanel" class="panel" hidden>
+        <h2>Catat pengeluaran</h2>
+        <div class="quick-grid" id="quickCategories"></div>
+        <form id="expenseForm" class="form-grid">
+          <label>Nominal (Rp)<input id="amount" type="number" min="1" step="1" placeholder="25000" required></label>
+          <label>Kategori<select id="category" required></select></label>
+          <label>Subkategori<select id="subcategory"><option value="">Pilih subkategori (opsional)</option></select></label>
+          <label>Merchant / tempat<input id="merchant" maxlength="120" placeholder="Contoh: Tomoro"></label>
+          <label>Metode pembayaran<select id="paymentMethod"><option value="">Tidak ditentukan</option></select></label>
+          <label>Tanggal<input id="date" type="date" required></label>
+          <label>Catatan<input id="note" maxlength="500" placeholder="Opsional"></label>
+          <div class="button-row">
+            <button type="button" id="voiceButton" class="secondary">🎙 Input suara</button>
+            <button type="submit" class="primary">Simpan pengeluaran</button>
+          </div>
+          <p id="formMessage" class="message" role="status"></p>
+        </form>
+      </section>
+
+      <section id="historyPanel" class="panel" hidden>
+        <div class="section-head"><h2>Riwayat transaksi</h2><button id="refreshButton" class="secondary small">Muat ulang</button></div>
+        <div id="transactionList" class="transaction-list"><p class="muted">Belum ada transaksi.</p></div>
+      </section>
+    </section>
+    <footer>SPENDLY <span>·</span> Expense only, insight first.</footer>
+  </main>
+  <script>
+    (function () {
+      if (!('serviceWorker' in navigator)) {
+        console.error('SPENDLY: Service Worker tidak didukung browser ini.');
+        return;
+      }
+      function registerSpendlyWorker() {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' })
+          .then(function (registration) {
+            console.info('SPENDLY: Service Worker terdaftar.', registration.scope);
+            return registration.update();
+          })
+          .catch(function (error) {
+            console.error('SPENDLY: Registrasi Service Worker gagal:', error);
+          });
+      }
+      if (document.readyState === 'complete') registerSpendlyWorker();
+      else window.addEventListener('load', registerSpendlyWorker, { once: true });
+    })();
+  </script>
+  <script type="module" src="./assets/js/app.js"></script>
+</body>
+</html>
