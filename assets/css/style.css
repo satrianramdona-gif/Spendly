@@ -9,3 +9,38 @@
 .delete-tx{border:1px solid #d66b6b;background:transparent;color:#c65353;border-radius:9px;padding:7px 10px;font:inherit;font-size:.78rem;cursor:pointer;white-space:nowrap}
 .delete-tx:hover{background:#fff0f0}
 .delete-tx:disabled{opacity:.55;cursor:wait}
+
+
+/* SPENDLY loading experience */
+.loading-overlay{
+  position:fixed;inset:0;z-index:9999;display:grid;place-items:center;
+  padding:24px;background:color-mix(in srgb,var(--bg) 76%,transparent);
+  -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+  opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s ease;
+}
+.loading-overlay[hidden]{display:none}
+.loading-overlay.is-visible{opacity:1;visibility:visible}
+.loading-card{
+  width:min(290px,100%);padding:28px 26px 24px;text-align:center;
+  border:1px solid var(--line);border-radius:22px;background:var(--panel);
+  box-shadow:0 22px 70px #07152226;transform:translateY(10px) scale(.98);
+  transition:transform .22s ease;
+}
+.loading-overlay.is-visible .loading-card{transform:translateY(0) scale(1)}
+.loading-mark{height:44px;display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:14px}
+.loading-mark span{display:block;width:7px;height:22px;border-radius:8px;background:var(--accent);animation:spendly-pulse .9s ease-in-out infinite}
+.loading-mark span:nth-child(2){height:34px;animation-delay:.14s}
+.loading-mark span:nth-child(3){animation-delay:.28s}
+.loading-title{font-weight:850;letter-spacing:.2em;font-size:.95rem}
+.loading-message{margin-top:8px;color:var(--muted);font-size:.84rem;min-height:1.25em}
+.loading-track{height:3px;margin:19px 4px 0;border-radius:9px;background:var(--line);overflow:hidden}
+.loading-track i{display:block;width:38%;height:100%;border-radius:9px;background:var(--accent);animation:spendly-progress 1.25s ease-in-out infinite}
+@keyframes spendly-pulse{0%,100%{transform:scaleY(.62);opacity:.65}50%{transform:scaleY(1);opacity:1}}
+@keyframes spendly-progress{0%{transform:translateX(-120%)}100%{transform:translateX(310%)}}
+body[aria-busy=true]{overflow:hidden}
+button:disabled{cursor:wait;opacity:.65}
+@media(prefers-reduced-motion:reduce){
+  .loading-overlay,.loading-card{transition:none}
+  .loading-mark span,.loading-track i{animation:none}
+  .loading-track i{width:100%}
+}
