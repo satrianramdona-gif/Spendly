@@ -1,4 +1,4 @@
-import { api, setToken, getToken, clearToken } from "./api.js";
+import { api, setToken, getToken, clearToken, showLoading, hideLoading } from "./api.js";
 import { listenForExpense, parseExpenseSpeech } from "./voice.js";
 
 const $ = id => document.getElementById(id);
@@ -28,9 +28,17 @@ async function login(pin) {
   setToken(data.data.token);
 }
 async function boot() {
-  if (!getToken()) return showLogin();
-  try { await api("/api/auth/me"); await showApp(); }
-  catch (_) { clearToken(); showLogin(); }
+  showLoading("Menyiapkan SPENDLY...");
+  try {
+    if (!getToken()) { showLogin(); return; }
+    await api("/api/auth/me");
+    await showApp();
+  } catch (_) {
+    clearToken();
+    showLogin();
+  } finally {
+    hideLoading();
+  }
 }
 function showLogin() { $("loginView").hidden=false; $("appView").hidden=true; }
 async function showApp() {
@@ -42,8 +50,10 @@ async function showApp() {
 }
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault(); setMessage("loginMessage","Memverifikasi PIN...");
+  showLoading("Memverifikasi PIN...");
   try { await login($("pinInput").value); $("pinInput").value=""; await showApp(); }
   catch(err) { setMessage("loginMessage",err.message==="INVALID_PIN"?"PIN tidak sesuai.": "Gagal login: "+err.message,true); }
+  finally { hideLoading(); }
 });
 
 async function loadMasters() {
