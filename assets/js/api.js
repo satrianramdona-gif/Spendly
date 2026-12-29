@@ -8,6 +8,7 @@ export function showLoading(message = "Sedang memproses...") {
   const overlay = document.getElementById("loadingOverlay");
   const label = document.getElementById("loadingMessage");
   if (!overlay) return;
+  clearTimeout(loadingTimer);
   loadingCount += 1;
   if (label) label.textContent = message;
   if (loadingCount === 1) {
