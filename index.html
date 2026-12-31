@@ -58,7 +58,19 @@
         <form id="expenseForm" class="form-grid">
           <label>Nominal (Rp)<input id="amount" type="number" min="1" step="1" placeholder="25000" required></label>
           <label>Kategori<select id="category" required></select></label>
-          <label>Subkategori<select id="subcategory"><option value="">Pilih subkategori (opsional)</option></select></label>
+          <label>Subkategori
+            <select id="subcategory">
+              <option value="">Pilih subkategori (opsional)</option>
+            </select>
+          </label>
+          <div id="newSubcategoryWrap" class="subcategory-create" hidden>
+            <label for="newSubcategoryName">Nama subkategori baru</label>
+            <div class="subcategory-create-row">
+              <input id="newSubcategoryName" type="text" maxlength="80" placeholder="Contoh: Bensin">
+              <button type="button" id="saveSubcategoryButton" class="secondary">Tambah</button>
+            </div>
+            <p id="subcategoryMessage" class="message" role="status"></p>
+          </div>
           <label>Merchant / tempat<input id="merchant" maxlength="120" placeholder="Contoh: Tomoro"></label>
           <label>Metode pembayaran<select id="paymentMethod"><option value="">Tidak ditentukan</option></select></label>
           <label>Tanggal<input id="date" type="date" required></label>
