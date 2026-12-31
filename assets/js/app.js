@@ -70,9 +70,62 @@ function iconEmoji(icon) { return ({coffee:"☕",utensils:"🍜",sandwich:"🍟"
 function updateSubcategories() {
   const id=$("category").value;
   const list=subcategories.filter(s=>String(s.category_id||"").trim().toUpperCase()===String(id||"").trim().toUpperCase() && String(s.status||"ACTIVE").trim().toUpperCase()==="ACTIVE");
-  $("subcategory").innerHTML='<option value="">Pilih subkategori (opsional)</option>'+list.map(s=>`<option value="${escapeHtml(s.subcategory_id)}">${escapeHtml(s.subcategory_name)}</option>`).join("");
+  $("subcategory").innerHTML='<option value="">Pilih subkategori (opsional)</option>'+list.map(s=>`<option value="${escapeHtml(s.subcategory_id)}">${escapeHtml(s.subcategory_name)}</option>`).join("")+'<option value="__ADD_NEW__">＋ Tambah subkategori baru</option>';
+  $("newSubcategoryWrap").hidden=true;
+  $("newSubcategoryName").value="";
+  setMessage("subcategoryMessage","");
 }
 $("category").addEventListener("change",updateSubcategories);
+
+$("subcategory").addEventListener("change",()=>{
+  const adding=$("subcategory").value==="__ADD_NEW__";
+  $("newSubcategoryWrap").hidden=!adding;
+  if(adding) $("newSubcategoryName").focus();
+});
+
+$("saveSubcategoryButton").addEventListener("click",async()=>{
+  const categoryId=$("category").value;
+  const name=$("newSubcategoryName").value.trim();
+  if(!categoryId) {
+    setMessage("subcategoryMessage","Pilih kategori terlebih dahulu.",true);
+    return;
+  }
+  if(!name) {
+    setMessage("subcategoryMessage","Nama subkategori wajib diisi.",true);
+    $("newSubcategoryName").focus();
+    return;
+  }
+
+  const button=$("saveSubcategoryButton");
+  button.disabled=true;
+  button.textContent="Menyimpan...";
+  setMessage("subcategoryMessage","Menyimpan subkategori...");
+
+  try {
+    const created=await api("/api/subcategories",{
+      method:"POST",
+      body:{category_id:categoryId,subcategory_name:name}
+    });
+
+    const rows=await api("/api/subcategories");
+    subcategories=rows;
+    updateSubcategories();
+
+    const createdId=created?.subcategory_id || created?.data?.subcategory_id;
+    const match=createdId
+      ? [...$("subcategory").options].find(option=>option.value===String(createdId))
+      : [...$("subcategory").options].find(option=>option.textContent.trim().toLowerCase()===name.toLowerCase());
+
+    if(match) $("subcategory").value=match.value;
+    $("newSubcategoryWrap").hidden=true;
+    setMessage("formMessage",`Subkategori "${name}" berhasil ditambahkan.`);
+  } catch(err) {
+    setMessage("subcategoryMessage","Gagal menambahkan subkategori: "+err.message,true);
+  } finally {
+    button.disabled=false;
+    button.textContent="Tambah";
+  }
+});
 
 $("expenseForm").addEventListener("submit",async e=>{
   e.preventDefault();
