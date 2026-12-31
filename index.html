@@ -49,7 +49,13 @@
 
       <section id="homePanel" class="panel">
         <div class="section-head"><h2>Pengeluaran per kategori</h2><span id="monthLabel" class="muted"></span></div>
+        <div class="report-filters">
+          <label>Periode<select id="reportMode"><option value="month">Bulanan</option><option value="year">Tahunan</option></select></label>
+          <label id="monthFilterWrap">Bulan<select id="reportMonth"></select></label>
+          <label id="yearFilterWrap" hidden>Tahun<select id="reportYear"></select></label>
+        </div>
         <div id="categoryBreakdown" class="breakdown"><p class="muted">Belum ada data.</p></div>
+        <section id="categoryDetail" class="category-detail" hidden></section>
       </section>
 
       <section id="addPanel" class="panel" hidden>
