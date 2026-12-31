@@ -3,7 +3,8 @@ import { listenForExpense, parseExpenseSpeech } from "./voice.js";
 
 const $ = id => document.getElementById(id);
 const rupiah = n => new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n||0));
-let categories = [], subcategories = [], paymentMethods = [];
+let categories = [], subcategories = [], paymentMethods = [], transactionRows = [];
+let reportMode = "month", reportMonth = today().slice(0,7), reportYear = today().slice(0,4), selectedCategoryId = "";
 
 function today() { return new Date().toISOString().slice(0,10); }
 function setMessage(id, text, error=false) { $(id).textContent=text; $(id).classList.toggle("error",error); }
@@ -44,6 +45,7 @@ function showLogin() { $("loginView").hidden=false; $("appView").hidden=true; }
 async function showApp() {
   $("loginView").hidden=true; $("appView").hidden=false;
   $("date").value=today();
+  initReportFilters();
   await loadMasters();
   await refreshDashboard();
   await loadTransactions();
@@ -154,19 +156,94 @@ $("voiceButton").addEventListener("click",()=>{
     }
   },msg=>setMessage("formMessage",msg,true));
 });
-async function refreshDashboard() {
-  const month=today().slice(0,7);
-  const data=await api(`/api/analytics?month=${month}`);
-  $("monthTotal").textContent=rupiah(data.total);
-  $("monthMeta").textContent=`${data.transaction_count} transaksi · rata-rata ${rupiah(data.daily_average)}/hari`;
-  $("monthLabel").textContent=month;
-  $("categoryBreakdown").innerHTML=data.category_breakdown.length?data.category_breakdown.map(c=>`
-    <div class="category-row"><div class="category-line"><strong>${escapeHtml(c.category_name)}</strong><span>${rupiah(c.amount)}</span></div>
-    <div class="bar"><i style="width:${Math.max(0,Math.min(100,c.share*100))}%"></i></div>
-    <small>${(c.share*100).toFixed(1)}% dari total</small></div>`).join(""):'<p class="muted">Belum ada pengeluaran bulan ini.</p>';
+function initReportFilters() {
+  const now = new Date();
+  $("reportMonth").innerHTML = Array.from({length:24}, (_,i) => {
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    const value = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    return `<option value="${value}">${d.toLocaleDateString("id-ID",{month:"long",year:"numeric"})}</option>`;
+  }).join("");
+  $("reportYear").innerHTML = Array.from({length:10}, (_,i) => {
+    const y = String(now.getFullYear()-i); return `<option value="${y}">${y}</option>`;
+  }).join("");
+  $("reportMonth").value = reportMonth;
+  $("reportYear").value = reportYear;
 }
+function transactionDateParts(value) {
+  const m = String(value || "").match(/^(\d{4})-(\d{2})/);
+  return m ? {year:m[1], month:m[1]+"-"+m[2]} : null;
+}
+function filteredReportRows() {
+  return transactionRows.filter(t => {
+    if (String(t.status || "ACTIVE").toUpperCase() !== "ACTIVE") return false;
+    const d = transactionDateParts(t.transaction_date);
+    return !!d && (reportMode === "month" ? d.month === reportMonth : d.year === reportYear);
+  });
+}
+function renderCategoryDetail(rows) {
+  const panel = $("categoryDetail");
+  if (!selectedCategoryId) { panel.hidden = true; panel.innerHTML = ""; return; }
+  const category = categories.find(c => String(c.category_id) === String(selectedCategoryId));
+  const items = rows.filter(t => String(t.category_id) === String(selectedCategoryId))
+    .sort((a,b) => String(b.transaction_date).localeCompare(String(a.transaction_date)));
+  const total = items.reduce((sum,t) => sum + Number(t.amount || 0), 0);
+  const groups = new Map();
+  items.forEach(t => {
+    const sub = subcategories.find(s => String(s.subcategory_id) === String(t.subcategory_id));
+    const name = sub ? sub.subcategory_name : "Tanpa subkategori";
+    groups.set(name, (groups.get(name) || 0) + Number(t.amount || 0));
+  });
+  panel.hidden = false;
+  panel.innerHTML = `<div class="detail-head"><div><span class="eyebrow">RINCIAN KATEGORI</span><h3>${escapeHtml(category?.category_name || "Kategori")}</h3></div><button type="button" id="closeCategoryDetail" class="secondary small">Tutup</button></div>
+    <div class="detail-total"><span>Total periode</span><strong>${rupiah(total)}</strong></div>
+    <h4>Pengeluaran berdasarkan subkategori</h4>
+    ${groups.size ? [...groups].sort((a,b)=>b[1]-a[1]).map(([name,amount])=>`<div class="detail-sub"><span>${escapeHtml(name)}</span><b>${rupiah(amount)}</b></div>`).join("") : '<p class="muted">Belum ada rincian subkategori.</p>'}
+    <h4>Transaksi</h4>
+    ${items.length ? items.map(t=>`<div class="detail-tx"><div><strong>${escapeHtml(t.merchant || "Pengeluaran")}</strong><small>${escapeHtml(t.transaction_date)} · ${escapeHtml(t.note || "Tanpa catatan")}</small></div><b>${rupiah(t.amount)}</b></div>`).join("") : '<p class="muted">Tidak ada transaksi pada periode ini.</p>'}`;
+  $("closeCategoryDetail").addEventListener("click", () => { selectedCategoryId = ""; renderCategoryDetail(rows); });
+}
+function renderDashboard() {
+  const rows = filteredReportRows();
+  const total = rows.reduce((sum,t) => sum + Number(t.amount || 0), 0);
+  const days = reportMode === "month"
+    ? (reportMonth === today().slice(0,7) ? Number(today().slice(8,10)) : new Date(Number(reportMonth.slice(0,4)),Number(reportMonth.slice(5,7)),0).getDate())
+    : ((Number(reportYear)%4===0 && (Number(reportYear)%100!==0 || Number(reportYear)%400===0)) ? 366 : 365);
+  $("monthTotal").textContent = rupiah(total);
+  $("monthMeta").textContent = `${rows.length} transaksi · rata-rata ${rupiah(days ? total/days : 0)}/hari`;
+  $("monthLabel").textContent = reportMode === "month" ? reportMonth : reportYear;
+  const sums = new Map();
+  rows.forEach(t => sums.set(String(t.category_id), (sums.get(String(t.category_id)) || 0) + Number(t.amount || 0)));
+  const list = [...sums].map(([id,amount]) => ({id,amount,category:categories.find(c=>String(c.category_id)===id)})).sort((a,b)=>b.amount-a.amount);
+  $("categoryBreakdown").innerHTML = list.length ? list.map(c => {
+    const share = total ? c.amount/total : 0;
+    return `<button type="button" class="category-row category-clickable ${selectedCategoryId===c.id?"selected":""}" data-category-id="${escapeHtml(c.id)}">
+      <div class="category-line"><strong>${escapeHtml(c.category?.category_name || "Lainnya")}</strong><span>${rupiah(c.amount)}</span></div>
+      <div class="bar"><i style="width:${Math.max(0,Math.min(100,share*100))}%"></i></div>
+      <small>${(share*100).toFixed(1)}% dari total · ketuk untuk rincian</small></button>`;
+  }).join("") : '<p class="muted">Belum ada pengeluaran pada periode ini.</p>';
+  renderCategoryDetail(rows);
+}
+async function refreshDashboard() {
+  transactionRows = await api("/api/transactions");
+  renderDashboard();
+}
+$("reportMode").addEventListener("change", () => {
+  reportMode = $("reportMode").value;
+  $("monthFilterWrap").hidden = reportMode !== "month";
+  $("yearFilterWrap").hidden = reportMode !== "year";
+  selectedCategoryId = ""; renderDashboard();
+});
+$("reportMonth").addEventListener("change", () => { reportMonth=$("reportMonth").value; selectedCategoryId=""; renderDashboard(); });
+$("reportYear").addEventListener("change", () => { reportYear=$("reportYear").value; selectedCategoryId=""; renderDashboard(); });
+$("categoryBreakdown").addEventListener("click", e => {
+  const button = e.target.closest("[data-category-id]"); if (!button) return;
+  selectedCategoryId = selectedCategoryId === button.dataset.categoryId ? "" : button.dataset.categoryId;
+  renderDashboard();
+});
 async function loadTransactions() {
   const rows=await api("/api/transactions");
+  transactionRows = rows;
+  renderDashboard();
   const activeRows=rows.filter(t=>String(t.status||"ACTIVE").trim().toUpperCase()==="ACTIVE");
   $("transactionList").innerHTML=activeRows.length?activeRows.slice(0,100).map(t=>{
     const cat=categories.find(c=>c.category_id===t.category_id);
