@@ -1,4 +1,4 @@
-const CACHE = "spendly-shell-v6";
+const CACHE = "spendly-shell-v7";
 
 const ASSETS = [
   "./",
