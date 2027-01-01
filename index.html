@@ -94,6 +94,22 @@
         <div id="transactionList" class="transaction-list"><p class="muted">Belum ada transaksi.</p></div>
       </section>
     </section>
+    <section id="editTransactionDialog" class="edit-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="editDialogTitle">
+      <div class="edit-dialog-card panel">
+        <div class="section-head"><h2 id="editDialogTitle">Edit transaksi</h2><button type="button" id="closeEditButton" class="secondary small">Tutup</button></div>
+        <form id="editTransactionForm" class="form-grid">
+          <label>Nominal (Rp)<input id="editAmount" type="number" min="1" step="1" required></label>
+          <label>Kategori<select id="editCategory" required></select></label>
+          <label>Subkategori<select id="editSubcategory"></select></label>
+          <label>Merchant / tempat<input id="editMerchant" maxlength="120"></label>
+          <label>Metode pembayaran<select id="editPaymentMethod"></select></label>
+          <label>Tanggal<input id="editDate" type="date" required></label>
+          <label>Catatan<input id="editNote" maxlength="500"></label>
+          <div class="button-row"><button id="saveEditButton" class="primary" type="submit">Simpan perubahan</button></div>
+          <p id="editMessage" class="message" role="status"></p>
+        </form>
+      </div>
+    </section>
     <footer>SPENDLY <span>·</span> Expense only, insight first.</footer>
   </main>
   <script>
