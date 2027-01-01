@@ -240,6 +240,69 @@ $("categoryBreakdown").addEventListener("click", e => {
   selectedCategoryId = selectedCategoryId === button.dataset.categoryId ? "" : button.dataset.categoryId;
   renderDashboard();
 });
+
+function populateEditSubcategories(categoryId, selectedId="") {
+  const list=subcategories.filter(s=>
+    String(s.category_id||"").trim().toUpperCase()===String(categoryId||"").trim().toUpperCase() &&
+    String(s.status||"ACTIVE").trim().toUpperCase()==="ACTIVE"
+  );
+  $("editSubcategory").innerHTML='<option value="">Tanpa subkategori</option>'+
+    list.map(s=>`<option value="${escapeHtml(s.subcategory_id)}">${escapeHtml(s.subcategory_name)}</option>`).join("");
+  $("editSubcategory").value=String(selectedId||"");
+}
+let editingTransactionId="";
+function openEditTransaction(t) {
+  editingTransactionId=String(t.transaction_id);
+  $("editAmount").value=Number(t.amount||0);
+  $("editCategory").innerHTML=categories.map(c=>
+    `<option value="${escapeHtml(c.category_id)}">${escapeHtml(c.category_name)}</option>`
+  ).join("");
+  $("editCategory").value=String(t.category_id||"");
+  populateEditSubcategories(t.category_id,t.subcategory_id);
+  $("editMerchant").value=t.merchant||"";
+  $("editPaymentMethod").innerHTML='<option value="">Tidak ditentukan</option>'+
+    paymentMethods.map(p=>`<option value="${escapeHtml(p.payment_method_id)}">${escapeHtml(p.method_name)}</option>`).join("");
+  $("editPaymentMethod").value=String(t.payment_method_id||"");
+  $("editDate").value=String(t.transaction_date||"").slice(0,10);
+  $("editNote").value=t.note||"";
+  setMessage("editMessage","");
+  $("editTransactionDialog").hidden=false;
+}
+$("editCategory").addEventListener("change",()=>populateEditSubcategories($("editCategory").value,""));
+$("closeEditButton").addEventListener("click",()=>{$("editTransactionDialog").hidden=true;editingTransactionId="";});
+$("editTransactionForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!editingTransactionId) return;
+  const button=$("saveEditButton");
+  button.disabled=true;
+  button.textContent="Menyimpan...";
+  const original=transactionRows.find(t=>String(t.transaction_id)===editingTransactionId)||{};
+  const payload={
+    transaction_id:editingTransactionId,
+    amount:Number($("editAmount").value),
+    category_id:$("editCategory").value,
+    subcategory_id:$("editSubcategory").value,
+    merchant:$("editMerchant").value.trim(),
+    payment_method_id:$("editPaymentMethod").value,
+    transaction_date:$("editDate").value,
+    transaction_time:original.transaction_time||"",
+    note:$("editNote").value.trim()
+  };
+  try {
+    await api("/api/transactions",{method:"PUT",body:payload});
+    $("editTransactionDialog").hidden=true;
+    editingTransactionId="";
+    await loadMasters();
+    await loadTransactions();
+    setMessage("formMessage","Transaksi berhasil diperbarui.");
+  } catch(err) {
+    setMessage("editMessage","Gagal memperbarui transaksi: "+err.message,true);
+  } finally {
+    button.disabled=false;
+    button.textContent="Simpan perubahan";
+  }
+});
+
 async function loadTransactions() {
   const rows=await api("/api/transactions");
   transactionRows = rows;
@@ -253,11 +316,18 @@ async function loadTransactions() {
         <small>${escapeHtml(t.transaction_date)} · ${escapeHtml(cat?.category_name||"Lainnya")}</small>
       </div>
       <b class="tx-amount">${rupiah(t.amount)}</b>
+      <button type="button" class="edit-tx" data-edit-transaction="${escapeHtml(t.transaction_id)}">Edit</button>
       <button type="button" class="delete-tx" data-transaction-id="${escapeHtml(t.transaction_id)}" aria-label="Hapus transaksi" title="Hapus transaksi">Hapus</button>
     </article>`;
   }).join(""):'<p class="muted">Belum ada transaksi.</p>';
 }
 $("transactionList").addEventListener("click",async e=>{
+  const editButton=e.target.closest(".edit-tx");
+  if(editButton) {
+    const transaction=transactionRows.find(t=>String(t.transaction_id)===String(editButton.dataset.editTransaction));
+    if(transaction) openEditTransaction(transaction);
+    return;
+  }
   const button=e.target.closest(".delete-tx");
   if(!button) return;
 
